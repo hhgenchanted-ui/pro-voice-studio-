@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>خزنة الفيديو الخارجية</title>
+  <style>
+    body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
+    button { background: #00c853; color: #000; border: none; padding: 14px 20px; font-size: 16px; font-weight: bold; border-radius: 8px; margin: 10px 5px; cursor: pointer; width: 90%; max-width: 350px; }
+    button.secondary { background: #2979ff; color: #fff; }
+    .video-item { background: #1e1e1e; padding: 12px; margin: 10px auto; border-radius: 8px; max-width: 350px; display: flex; justify-content: space-between; align-items: center; }
+    video { width: 100%; max-width: 350px; border-radius: 8px; margin-top: 15px; display: none; background: #000; }
+    p.status { color: #aaa; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <h2>خزنة الفيديو (بدون إنترنت)</h2>
+  <p class="status" id="folderStatus">لم يتم تحديد مجلد على الذاكرة الخارجية بعد</p>
+
+  <button class="secondary" onclick="selectExternalFolder()">1. اختر مجلد على SD Card / OTG</button>
+  <button onclick="pickAndMoveVideo()">2. اختر فيديو لنقله للذاكرة الخارجية</button>
+
+  <video id="player" controls></video>
+  <div id="videoList"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
