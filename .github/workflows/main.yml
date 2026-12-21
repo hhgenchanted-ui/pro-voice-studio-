@@ -13,12 +13,110 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Build Android APK
+      - name: Create App & Build APK
         run: |
+          mkdir -p www
+          cat << 'EOF' > www/index.html
+          <!DOCTYPE html>
+          <html lang="ar" dir="rtl">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>خزنة الفيديو الخارجية</title>
+            <style>
+              body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
+              button { background: #00c853; color: #000; border: none; padding: 14px 20px; font-size: 16px; font-weight: bold; border-radius: 8px; margin: 10px 5px; cursor: pointer; width: 90%; max-width: 350px; }
+              button.secondary { background: #2979ff; color: #fff; }
+              .video-item { background: #1e1e1e; padding: 12px; margin: 10px auto; border-radius: 8px; max-width: 350px; display: flex; justify-content: space-between; align-items: center; }
+              video { width: 100%; max-width: 350px; border-radius: 8px; margin-top: 15px; display: none; background: #000; }
+              p.status { color: #aaa; font-size: 14px; }
+            </style>
+          </head>
+          <body>
+            <h2>خزنة الفيديو (بدون إنترنت)</h2>
+            <p class="status" id="folderStatus">لم يتم تحديد مجلد على الذاكرة الخارجية بعد</p>
+            <button class="secondary" onclick="selectExternalFolder()">1. اختر مجلد على SD Card / OTG</button>
+            <button onclick="pickAndMoveVideo()">2. اختر فيديو لنقله للذاكرة الخارجية</button>
+            <video id="player" controls></video>
+            <div id="videoList"></div>
+            <script src="app.js"></script>
+          </body>
+          </html>
+          EOF
+          cat << 'EOF' > www/app.js
+          const { FilePicker } = Capacitor.Plugins;
+          const { Filesystem } = Capacitor.Plugins;
+          let db;
+          let externalFolderUri = localStorage.getItem('external_folder_uri') || '';
+          const request = indexedDB.open('VideoVaultDB', 1);
+          request.onupgradeneeded = (e) => {
+            db = e.target.result;
+            db.createObjectStore('videos', { keyPath: 'id', autoIncrement: true });
+          };
+          request.onsuccess = (e) => {
+            db = e.target.result;
+            updateUI();
+          };
+          function updateUI() {
+            const status = document.getElementById('folderStatus');
+            status.innerText = externalFolderUri ? 'المجلد الخارجي متصل وجاهز ✅' : 'اضغط الزر الأزرق لاختيار كرت الذاكرة أو المجلد أولاً';
+            if (!db) return;
+            const tx = db.transaction('videos', 'readonly');
+            const getAll = tx.objectStore('videos').getAll();
+            getAll.onsuccess = () => {
+              const videos = getAll.result;
+              const list = document.getElementById('videoList');
+              list.innerHTML = `<p style="color:#00c853;">عدد الفيديوهات المحفوظة: ${videos.length}</p>`;
+              videos.forEach((vid) => {
+                const div = document.createElement('div');
+                div.className = 'video-item';
+                div.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px;">${vid.name}</span> <button style="width:auto;padding:8px 14px;margin:0;" onclick="playVideo('${vid.uri}')">تشغيل</button>`;
+                list.appendChild(div);
+              });
+            };
+          }
+          async function selectExternalFolder() {
+            try {
+              const result = await FilePicker.pickDirectory();
+              if (result && result.path) {
+                externalFolderUri = result.path;
+                localStorage.setItem('external_folder_uri', externalFolderUri);
+                updateUI();
+              }
+            } catch (e) { alert('تم إلغاء اختيار المجلد'); }
+          }
+          async function pickAndMoveVideo() {
+            if (!externalFolderUri) { alert('اختر مجلد الحفظ أولاً!'); return; }
+            try {
+              const result = await FilePicker.pickVideos({ multiple: true });
+              if (result.files && result.files.length > 0) {
+                document.getElementById('folderStatus').innerText = 'جاري نقل الفيديوهات... يرجى الانتظار ⏳';
+                for (const file of result.files) {
+                  const fileName = 'VID_' + Date.now() + '_' + file.name;
+                  const destPath = externalFolderUri + '/' + fileName;
+                  await Filesystem.copy({ from: file.path, to: destPath });
+                  await new Promise((res) => {
+                    const tx = db.transaction('videos', 'readwrite');
+                    tx.objectStore('videos').add({ name: file.name, uri: destPath });
+                    tx.oncomplete = () => res();
+                  });
+                }
+                updateUI();
+                alert('تم حفظ الفيديوهات بنجاح!');
+              }
+            } catch (e) { alert('خطأ أثناء النقل: ' + e.message); }
+          }
+          function playVideo(uri) {
+            const player = document.getElementById('player');
+            player.src = Capacitor.convertFileSrc(uri);
+            player.style.display = 'block';
+            player.play();
+          }
+          EOF
           rm -f package.json package-lock.json
           npm init -y
           npm install --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capawesome/capacitor-file-picker@6
-          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.offline.videovault',appName:'VideoVault',webDir:'.www'}))"
+          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.offline.videovault',appName:'VideoVault',webDir:'www'}))"
           npx cap add android
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
