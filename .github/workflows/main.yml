@@ -8,15 +8,23 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+      - name: Setup Capacitor Config
+        run: |
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.offline.videovault",
+            "appName": "VideoVault",
+            "webDir": "www"
+          }
+          EOF
       - name: Install & Build Android
         run: |
           npm install --legacy-peer-deps
-          npx cap init "VideoVault" "com.offline.videovault" --web-dir www
           npx cap add android
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
