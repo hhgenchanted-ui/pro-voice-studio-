@@ -13,18 +13,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Auto Setup & Build Android
+      - name: Build Android APK
         run: |
           rm -f package.json package-lock.json
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capawesome/capacitor-file-picker@6
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.offline.videovault",
-            "appName": "VideoVault",
-            "webDir": "www"
-          }
-          EOF
+          npm install --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/filesystem@6 @capawesome/capacitor-file-picker@6
+          node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.offline.videovault',appName:'VideoVault',webDir:'www'}))"
           npx cap add android
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
